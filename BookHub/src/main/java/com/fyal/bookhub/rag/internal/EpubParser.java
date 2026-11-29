@@ -23,10 +23,9 @@ import java.util.zip.ZipInputStream;
 @Component
 class EpubParser implements BookParser {
 
-
     private static final long MAX_UNPACKED_BYTES = 200L * 1024 * 1024;
-
     private static final int MIN_CHAPTER_CHARS = 200;
+    private static final int MAX_TITLE_CHARS = 200;
     private static final String BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, pre, div";
 
     @Override
@@ -46,12 +45,16 @@ class EpubParser implements BookParser {
         Document opf = xml(opfBytes);
 
         Element titleEl = opf.selectFirst("dc|title");
-        String title = (titleEl != null && !titleEl.text().isBlank()) ? titleEl.text().strip() : stripExtension(fileName);
+        String title = (titleEl != null && !titleEl.text().isBlank())
+                ? titleEl.text().strip()
+                : stripExtension(fileName);
 
         Map<String, Element> manifest = new HashMap<>();
         for (Element item : opf.select("manifest > item")) {
             manifest.put(item.attr("id"), item);
         }
+
+        Map<String, String> toc = readToc(files, opfPath, opf, manifest);
 
         List<Chapter> chapters = new ArrayList<>();
         for (Element itemref : opf.select("spine > itemref")) {
@@ -63,12 +66,13 @@ class EpubParser implements BookParser {
                     || item.attr("properties").contains("nav")) {
                 continue;
             }
-            byte[] html = files.get(resolve(opfPath, item.attr("href")));
+            String path = resolve(opfPath, item.attr("href"));
+            byte[] html = files.get(path);
             if (html == null) {
                 continue;
             }
             int index = chapters.size();
-            Chapter chapter = extractChapter(html, index);
+            Chapter chapter = extractChapter(html, index, toc.get(path));
             if (chapter.text().length() >= MIN_CHAPTER_CHARS) {
                 chapters.add(chapter);
             }
@@ -79,14 +83,22 @@ class EpubParser implements BookParser {
         return new ParsedBook(title, chapters);
     }
 
-    private Chapter extractChapter(byte[] html, int index) {
-        Document doc = Jsoup.parse(new String(html, StandardCharsets.UTF_8));
-        doc.select("script, style").remove();
-        Element body = doc.body();
+    private Chapter extractChapter(byte[] html, int index, String tocTitle) {
+        String source = new String(html, StandardCharsets.UTF_8);
+        if (source.startsWith("\uFEFF")) {
+            source = source.substring(1);
+        }
+
+        Document doc = Jsoup.parse(source, "", Parser.xmlParser());
+        Element body = doc.selectFirst("body");
+        if (body == null || body.text().isBlank()) {
+            doc = Jsoup.parse(source);
+            body = doc.body();
+        }
+        body.select("script, style").remove();
 
         List<String> paragraphs = new ArrayList<>();
         for (Element el : body.select(BLOCKS)) {
-
             boolean hasBlockChild = el.children().stream().anyMatch(c -> c.selectFirst(BLOCKS) != null);
             if (hasBlockChild) {
                 continue;
@@ -98,15 +110,106 @@ class EpubParser implements BookParser {
         }
         String text = paragraphs.isEmpty() ? body.text().strip() : String.join("\n\n", paragraphs);
 
-        Element heading = body.selectFirst("h1, h2, h3");
-        String title = heading != null ? heading.text().strip() : doc.title().strip();
-        if (title.isBlank()) {
-            title = "Глава " + (index + 1);
+        return new Chapter(index, chooseTitle(doc, body, index, tocTitle), text);
+    }
+
+    private String chooseTitle(Document doc, Element body, int index, String tocTitle) {
+        if (tocTitle != null && isSaneTitle(tocTitle)) {
+            return tocTitle;
         }
-        if (title.length() > 500) {
-            title = title.substring(0, 500);
+        for (String selector : List.of("h1, h2, h3, h4", "[class*=title]")) {
+            for (Element el : body.select(selector)) {
+                String candidate = el.text().strip();
+                if (isSaneTitle(candidate)) {
+                    return candidate;
+                }
+            }
         }
-        return new Chapter(index, title, text);
+        String candidate = doc.title().strip();
+        if (isSaneTitle(candidate)) {
+            return candidate;
+        }
+        return "Глава " + (index + 1);
+    }
+
+    private boolean isSaneTitle(String s) {
+        return !s.isBlank() && s.length() <= MAX_TITLE_CHARS && s.indexOf('<') < 0 && s.indexOf('>') < 0;
+    }
+
+    private Map<String, String> readToc(Map<String, byte[]> files, String opfPath, Document opf,
+                                        Map<String, Element> manifest) {
+        Map<String, String> result = new HashMap<>();
+        try {
+            for (Element item : manifest.values()) {
+                if (item.attr("properties").contains("nav")) {
+                    readNav(files, resolve(opfPath, item.attr("href")), result);
+                }
+            }
+            if (result.isEmpty()) {
+                Element spine = opf.selectFirst("spine");
+                String ncxId = spine != null ? spine.attr("toc") : "";
+                Element ncx = manifest.get(ncxId);
+                if (ncx == null) {
+                    for (Element item : manifest.values()) {
+                        if (item.attr("media-type").contains("dtbncx")) {
+                            ncx = item;
+                            break;
+                        }
+                    }
+                }
+                if (ncx != null) {
+                    readNcx(files, resolve(opfPath, ncx.attr("href")), result);
+                }
+            }
+        } catch (RuntimeException e) {
+            result.clear();
+        }
+        return result;
+    }
+
+    private void readNav(Map<String, byte[]> files, String navPath, Map<String, String> result) {
+        byte[] bytes = files.get(navPath);
+        if (bytes == null) {
+            return;
+        }
+        Document doc = xml(bytes);
+        Element toc = null;
+        for (Element nav : doc.select("nav")) {
+            if (nav.attr("epub:type").contains("toc")) {
+                toc = nav;
+                break;
+            }
+        }
+        if (toc == null) {
+            toc = doc.selectFirst("nav");
+        }
+        if (toc == null) {
+            return;
+        }
+        for (Element a : toc.select("a[href]")) {
+            addTocEntry(result, navPath, a.attr("href"), a.text());
+        }
+    }
+
+    private void readNcx(Map<String, byte[]> files, String ncxPath, Map<String, String> result) {
+        byte[] bytes = files.get(ncxPath);
+        if (bytes == null) {
+            return;
+        }
+        for (Element point : xml(bytes).select("navPoint")) {
+            Element label = point.selectFirst("navLabel > text");
+            Element content = point.selectFirst("content[src]");
+            if (label != null && content != null) {
+                addTocEntry(result, ncxPath, content.attr("src"), label.text());
+            }
+        }
+    }
+
+    private void addTocEntry(Map<String, String> result, String tocPath, String href, String title) {
+        String clean = title.replaceAll("\\s+", " ").strip();
+        if (!clean.isEmpty() && !href.isBlank()) {
+            result.putIfAbsent(resolve(tocPath, href), clean);
+        }
     }
 
     private Map<String, byte[]> unzip(byte[] content) {
@@ -135,7 +238,7 @@ class EpubParser implements BookParser {
     private boolean isTextEntry(String name) {
         String n = name.toLowerCase(Locale.ROOT);
         return n.endsWith(".xhtml") || n.endsWith(".html") || n.endsWith(".htm")
-                || n.endsWith(".opf") || n.endsWith(".xml");
+                || n.endsWith(".opf") || n.endsWith(".xml") || n.endsWith(".ncx");
     }
 
     private String findOpfPath(Map<String, byte[]> files) {
@@ -150,7 +253,6 @@ class EpubParser implements BookParser {
         return rootfile.attr("full-path");
     }
 
-
     private Document xml(byte[] bytes) {
         String text = new String(bytes, StandardCharsets.UTF_8);
         if (text.startsWith("\uFEFF")) {
@@ -159,9 +261,8 @@ class EpubParser implements BookParser {
         return Jsoup.parse(text, "", Parser.xmlParser());
     }
 
-
-    private String resolve(String opfPath, String href) {
-        String dir = opfPath.contains("/") ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : "";
+    private String resolve(String basePath, String href) {
+        String dir = basePath.contains("/") ? basePath.substring(0, basePath.lastIndexOf('/') + 1) : "";
         String clean = href;
         int hash = clean.indexOf('#');
         if (hash >= 0) {
