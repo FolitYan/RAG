@@ -1,5 +1,8 @@
-package com.fyal.bookhub.rag.internal;
+package com.fyal.bookhub.rag.internal.ingestion.parser;
 
+
+import com.fyal.bookhub.rag.internal.model.Chapter;
+import com.fyal.bookhub.rag.internal.model.ParsedBook;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;

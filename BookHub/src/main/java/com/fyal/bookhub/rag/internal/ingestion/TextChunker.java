@@ -1,5 +1,7 @@
-package com.fyal.bookhub.rag.internal;
+package com.fyal.bookhub.rag.internal.ingestion;
 
+import com.fyal.bookhub.rag.internal.model.Chapter;
+import com.fyal.bookhub.rag.internal.model.Chunk;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

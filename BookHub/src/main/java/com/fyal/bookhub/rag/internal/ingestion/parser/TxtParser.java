@@ -1,5 +1,7 @@
-package com.fyal.bookhub.rag.internal;
+package com.fyal.bookhub.rag.internal.ingestion.parser;
 
+import com.fyal.bookhub.rag.internal.model.Chapter;
+import com.fyal.bookhub.rag.internal.model.ParsedBook;
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;

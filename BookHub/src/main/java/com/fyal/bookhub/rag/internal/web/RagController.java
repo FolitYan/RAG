@@ -1,9 +1,7 @@
-package com.fyal.bookhub.rag.internal;
+package com.fyal.bookhub.rag.internal.web;
 
-import com.fyal.bookhub.rag.BookStatusDto;
-import com.fyal.bookhub.rag.IngestBookCommand;
-import com.fyal.bookhub.rag.IngestionResult;
-import com.fyal.bookhub.rag.RagApi;
+import com.fyal.bookhub.rag.*;
+import com.fyal.bookhub.rag.internal.ai.EmbeddingException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/rag/books")
@@ -45,5 +45,23 @@ class RagController {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<String> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(e.getMessage());
+    }
+
+    @GetMapping("/{id}/search")
+    List<SearchHitDto> search(@PathVariable("id") long id,
+                              @RequestParam("q") String q,
+                              @RequestParam(name = "maxChapter", required = false) Integer maxChapter,
+                              @RequestParam(name = "limit", defaultValue = "5") int limit) {
+        return ragApi.search(new SearchQuery(id, q, maxChapter, limit));
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    ResponseEntity<String> notFound(NoSuchElementException e) {
+        return ResponseEntity.status(404).body(e.getMessage());
+    }
+
+    @ExceptionHandler(EmbeddingException.class)
+    ResponseEntity<String> embeddingFailed(EmbeddingException e) {
+        return ResponseEntity.status(502).body(e.getMessage());
     }
 }

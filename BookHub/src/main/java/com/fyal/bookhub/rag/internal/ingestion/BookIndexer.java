@@ -1,5 +1,11 @@
-package com.fyal.bookhub.rag.internal;
+package com.fyal.bookhub.rag.internal.ingestion;
 
+import com.fyal.bookhub.rag.internal.ai.EmbeddingClient;
+import com.fyal.bookhub.rag.internal.ingestion.parser.BookParseException;
+import com.fyal.bookhub.rag.internal.ingestion.parser.BookParser;
+import com.fyal.bookhub.rag.internal.model.Chunk;
+import com.fyal.bookhub.rag.internal.model.ParsedBook;
+import com.fyal.bookhub.rag.internal.storage.RagBookRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -7,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Фоновая индексация книги: разбор -> нарезка -> сохранение -> статус. */
+/** Фоновая индексация книги: разбор -> нарезка -> сохранение -> векторы -> статус. */
 @Component
 public class BookIndexer {
 
@@ -16,11 +22,14 @@ public class BookIndexer {
     private final List<BookParser> parsers;
     private final TextChunker chunker;
     private final RagBookRepository repository;
+    private final EmbeddingClient embeddings;
 
-    BookIndexer(List<BookParser> parsers, TextChunker chunker, RagBookRepository repository) {
+    BookIndexer(List<BookParser> parsers, TextChunker chunker, RagBookRepository repository,
+                EmbeddingClient embeddings) {
         this.parsers = parsers;
         this.chunker = chunker;
         this.repository = repository;
+        this.embeddings = embeddings;
     }
 
     @Async
@@ -40,9 +49,13 @@ public class BookIndexer {
             }
 
             repository.replaceChunks(bookId, cut(book.title(), 500), chunks);
-            // TODO(день 2): здесь появится шаг "посчитать эмбеддинги", и READY будет только после него
+
+            List<float[]> vectors = embeddings.embedDocuments(chunks.stream().map(Chunk::content).toList());
+            repository.saveEmbeddings(bookId, chunks, vectors, embeddings.modelName());
+
             repository.markReady(bookId);
-            log.info("Книга {} проиндексирована: {} глав, {} фрагментов", bookId, book.chapters().size(), chunks.size());
+            log.info("Книга {} проиндексирована: {} глав, {} фрагментов, {} векторов",
+                    bookId, book.chapters().size(), chunks.size(), vectors.size());
         } catch (Exception e) {
             log.error("Не удалось проиндексировать книгу {}", bookId, e);
             repository.markFailed(bookId, cut(e.getMessage(), 1000));
