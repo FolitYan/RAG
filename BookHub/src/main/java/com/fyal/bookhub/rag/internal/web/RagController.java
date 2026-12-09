@@ -2,19 +2,16 @@ package com.fyal.bookhub.rag.internal.web;
 
 import com.fyal.bookhub.rag.*;
 import com.fyal.bookhub.rag.internal.ai.EmbeddingException;
+import com.fyal.bookhub.rag.internal.ai.LlmException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -63,5 +60,19 @@ class RagController {
     @ExceptionHandler(EmbeddingException.class)
     ResponseEntity<String> embeddingFailed(EmbeddingException e) {
         return ResponseEntity.status(502).body(e.getMessage());
+    }
+
+    @PostMapping("/{id}/ask")
+    public AskAnswerDto ask(@PathVariable long id, @RequestBody AskRequest request) {
+        int limit = request.limit() == null ? 5 : request.limit();
+        return ragApi.ask(new AskQuery(id, request.question(), request.maxChapter(), limit));
+    }
+
+    public record AskRequest(String question, Integer maxChapter, Integer limit) {
+    }
+
+    @ExceptionHandler(LlmException.class)
+    public ResponseEntity<Map<String, String>> handleLlm(LlmException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", e.getMessage()));
     }
 }

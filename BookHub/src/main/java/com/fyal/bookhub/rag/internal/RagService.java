@@ -1,12 +1,7 @@
 package com.fyal.bookhub.rag.internal;
 
-import com.fyal.bookhub.rag.BookStatus;
-import com.fyal.bookhub.rag.BookStatusDto;
-import com.fyal.bookhub.rag.IngestBookCommand;
-import com.fyal.bookhub.rag.IngestionResult;
-import com.fyal.bookhub.rag.RagApi;
-import com.fyal.bookhub.rag.SearchHitDto;
-import com.fyal.bookhub.rag.SearchQuery;
+import com.fyal.bookhub.rag.*;
+import com.fyal.bookhub.rag.internal.answer.AnswerGenerator;
 import com.fyal.bookhub.rag.internal.ingestion.BookIndexer;
 import com.fyal.bookhub.rag.internal.search.ChunkSearcher;
 import com.fyal.bookhub.rag.internal.storage.RagBookRepository;
@@ -26,11 +21,13 @@ class RagService implements RagApi {
     private final RagBookRepository repository;
     private final BookIndexer indexer;
     private final ChunkSearcher searcher;
+    private final AnswerGenerator answers;
 
-    RagService(RagBookRepository repository, BookIndexer indexer, ChunkSearcher searcher) {
+    RagService(RagBookRepository repository, BookIndexer indexer, ChunkSearcher searcher, AnswerGenerator answers) {
         this.repository = repository;
         this.indexer = indexer;
         this.searcher = searcher;
+        this.answers = answers;
     }
 
     @Override
@@ -69,5 +66,24 @@ class RagService implements RagApi {
         }
         int limit = Math.min(Math.max(query.limit(), 1), MAX_LIMIT);
         return searcher.search(query.bookId(), text, query.maxChapterIndex(), limit);
+    }
+
+    @Override
+    public AskAnswerDto ask(AskQuery query) {
+        if (query.question() == null || query.question().isBlank()) {
+            throw new IllegalArgumentException("Вопрос не должен быть пустым");
+        }
+        String question = query.question().strip();
+        if (question.length() > 500) {
+            question = question.substring(0, 500);
+        }
+        int limit = Math.max(1, Math.min(query.limit(), 8));
+
+        List<SearchHitDto> hits = search(new SearchQuery(query.bookId(), question, query.maxChapterIndex(), limit));
+        if (hits.isEmpty()) {
+            return new AskAnswerDto("В прочитанной части книги об этом не сказано.", List.of());
+        }
+        String answer = answers.answer(question, hits);
+        return new AskAnswerDto(answer, hits);
     }
 }

@@ -11,4 +11,6 @@ public interface RagApi {
 
     List<SearchHitDto> search(SearchQuery query);
 
+    AskAnswerDto ask(AskQuery query);
+
 }

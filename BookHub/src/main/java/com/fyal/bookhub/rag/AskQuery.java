@@ -1,0 +1,4 @@
+package com.fyal.bookhub.rag;
+
+public record AskQuery(long bookId, String question, Integer maxChapterIndex, int limit) {
+}

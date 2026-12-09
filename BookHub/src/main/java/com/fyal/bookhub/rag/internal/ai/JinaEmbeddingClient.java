@@ -19,7 +19,6 @@ import java.util.Map;
 @Component
 public class JinaEmbeddingClient implements EmbeddingClient {
 
-    // 1. Изменено: URL под Jina AI
     private static final String BASE_URL = "https://api.jina.ai/v1";
     private static final int MAX_ATTEMPTS = 5;
 
