@@ -1,4 +1,4 @@
-package com.fyal.bookhub.rag;
+package com.fyal.bookhub.rag.internal.model;
 
 public enum BookStatus {
     PROCESSING,   // книга принята, идёт разбор

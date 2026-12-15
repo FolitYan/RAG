@@ -1,8 +1,8 @@
 package com.fyal.bookhub.rag.internal.storage;
 
-import com.fyal.bookhub.rag.BookStatus;
-import com.fyal.bookhub.rag.BookStatusDto;
-import com.fyal.bookhub.rag.SearchHitDto;
+import com.fyal.bookhub.rag.internal.model.BookStatus;
+import com.fyal.bookhub.rag.internal.DTO.BookStatusDto;
+import com.fyal.bookhub.rag.internal.DTO.SearchHitDto;
 import com.fyal.bookhub.rag.internal.model.Chunk;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;

@@ -1,8 +1,10 @@
 package com.fyal.bookhub.rag.internal;
 
 import com.fyal.bookhub.rag.*;
+import com.fyal.bookhub.rag.internal.DTO.*;
 import com.fyal.bookhub.rag.internal.answer.AnswerGenerator;
 import com.fyal.bookhub.rag.internal.ingestion.BookIndexer;
+import com.fyal.bookhub.rag.internal.model.BookStatus;
 import com.fyal.bookhub.rag.internal.search.ChunkSearcher;
 import com.fyal.bookhub.rag.internal.storage.RagBookRepository;
 import org.springframework.stereotype.Service;

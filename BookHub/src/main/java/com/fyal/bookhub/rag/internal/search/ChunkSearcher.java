@@ -1,6 +1,6 @@
 package com.fyal.bookhub.rag.internal.search;
 
-import com.fyal.bookhub.rag.SearchHitDto;
+import com.fyal.bookhub.rag.internal.DTO.SearchHitDto;
 import com.fyal.bookhub.rag.internal.ai.EmbeddingClient;
 import com.fyal.bookhub.rag.internal.storage.RagBookRepository;
 import org.springframework.stereotype.Component;

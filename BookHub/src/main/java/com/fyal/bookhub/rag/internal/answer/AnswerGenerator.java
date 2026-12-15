@@ -1,6 +1,6 @@
 package com.fyal.bookhub.rag.internal.answer;
 
-import com.fyal.bookhub.rag.SearchHitDto;
+import com.fyal.bookhub.rag.internal.DTO.SearchHitDto;
 import com.fyal.bookhub.rag.internal.ai.LlmClient;
 import org.springframework.stereotype.Component;
 

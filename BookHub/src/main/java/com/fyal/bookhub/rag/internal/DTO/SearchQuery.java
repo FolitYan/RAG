@@ -1,4 +1,4 @@
-package com.fyal.bookhub.rag;
+package com.fyal.bookhub.rag.internal.DTO;
 
 public record SearchQuery(long bookId, String text, Integer maxChapterIndex, int limit) {
 }

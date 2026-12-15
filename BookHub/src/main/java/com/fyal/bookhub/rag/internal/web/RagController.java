@@ -1,6 +1,7 @@
 package com.fyal.bookhub.rag.internal.web;
 
 import com.fyal.bookhub.rag.*;
+import com.fyal.bookhub.rag.internal.DTO.*;
 import com.fyal.bookhub.rag.internal.ai.EmbeddingException;
 import com.fyal.bookhub.rag.internal.ai.LlmException;
 import org.springframework.http.HttpStatus;

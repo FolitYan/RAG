@@ -1,4 +1,4 @@
-package com.fyal.bookhub.rag;
+package com.fyal.bookhub.rag.internal.DTO;
 
 import java.util.List;
 
