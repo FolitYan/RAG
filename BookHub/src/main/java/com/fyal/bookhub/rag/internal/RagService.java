@@ -88,4 +88,19 @@ class RagService implements RagApi {
         String answer = answers.answer(question, hits);
         return new AskAnswerDto(answer, hits);
     }
+
+    @Override
+    public List<ChapterInfoDto> listChapters(long bookId) {
+        return repository.listChapters(bookId);
+    }
+
+    @Override
+    public Optional<ChapterTextDto> findChapter(long bookId, int chapterIndex) {
+        return repository.findChapter(bookId, chapterIndex);
+    }
+
+    @Override
+    public void deleteBook(long bookId) {
+        repository.deleteBook(bookId);
+    }
 }

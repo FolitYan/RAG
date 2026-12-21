@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Фоновая индексация книги: разбор -> нарезка -> сохранение -> векторы -> статус. */
 @Component
 public class BookIndexer {
 
@@ -40,7 +39,9 @@ public class BookIndexer {
                     .findFirst()
                     .orElseThrow(() -> new BookParseException("Формат файла не поддерживается: " + fileName));
 
-            ParsedBook book = parser.parse(content, fileName);
+            ParsedBook parsed = parser.parse(content, fileName);
+            ParsedBook book = new ParsedBook(parsed.title(), ChapterSplitter.split(parsed.chapters()));
+
             List<Chunk> chunks = book.chapters().stream()
                     .flatMap(chapter -> chunker.split(chapter).stream())
                     .toList();
@@ -49,6 +50,8 @@ public class BookIndexer {
             }
 
             repository.replaceChunks(bookId, cut(book.title(), 500), chunks);
+
+            repository.saveChapters(bookId, book.chapters());
 
             List<float[]> vectors = embeddings.embedDocuments(chunks.stream().map(Chunk::content).toList());
             repository.saveEmbeddings(bookId, chunks, vectors, embeddings.modelName());

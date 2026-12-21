@@ -15,4 +15,9 @@ public interface RagApi {
 
     AskAnswerDto ask(AskQuery query);
 
+    List<ChapterInfoDto> listChapters(long bookId);
+
+    Optional<ChapterTextDto> findChapter(long bookId, int chapterIndex);
+
+    void deleteBook(long bookId);
 }

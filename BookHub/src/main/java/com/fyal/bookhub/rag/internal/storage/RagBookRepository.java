@@ -1,8 +1,11 @@
 package com.fyal.bookhub.rag.internal.storage;
 
+import com.fyal.bookhub.rag.internal.DTO.ChapterInfoDto;
+import com.fyal.bookhub.rag.internal.DTO.ChapterTextDto;
 import com.fyal.bookhub.rag.internal.model.BookStatus;
 import com.fyal.bookhub.rag.internal.DTO.BookStatusDto;
 import com.fyal.bookhub.rag.internal.DTO.SearchHitDto;
+import com.fyal.bookhub.rag.internal.model.Chapter;
 import com.fyal.bookhub.rag.internal.model.Chunk;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -132,5 +135,43 @@ public class RagBookRepository {
             sb.append(v[i]);
         }
         return sb.append(']').toString();
+    }
+
+    @Transactional
+    public void saveChapters(long bookId, List<Chapter> chapters) {
+        jdbc.update("DELETE FROM book_chapters WHERE book_id = ?", bookId);
+        jdbc.batchUpdate("""
+                INSERT INTO book_chapters (book_id, chapter_index, chapter_title, content)
+                VALUES (?, ?, ?, ?)
+                """, chapters, 100, (ps, c) -> {
+            ps.setLong(1, bookId);
+            ps.setInt(2, c.index());
+            ps.setString(3, chapterTitle(c));
+            ps.setString(4, c.text());
+        });
+    }
+
+    public List<ChapterInfoDto> listChapters(long bookId) {
+        return jdbc.query(
+                "SELECT chapter_index, chapter_title FROM book_chapters WHERE book_id = ? ORDER BY chapter_index",
+                (rs, n) -> new ChapterInfoDto(rs.getInt("chapter_index"), rs.getString("chapter_title")),
+                bookId);
+    }
+
+    public Optional<ChapterTextDto> findChapter(long bookId, int chapterIndex) {
+        return jdbc.query(
+                "SELECT chapter_index, chapter_title, content FROM book_chapters WHERE book_id = ? AND chapter_index = ?",
+                (rs, n) -> new ChapterTextDto(rs.getInt("chapter_index"), rs.getString("chapter_title"),
+                        rs.getString("content")),
+                bookId, chapterIndex).stream().findFirst();
+    }
+
+    public void deleteBook(long bookId) {
+        jdbc.update("DELETE FROM rag_books WHERE id = ?", bookId);
+    }
+
+    private static String chapterTitle(Chapter c) {
+        String t = c.title() == null || c.title().isBlank() ? "Часть " + (c.index() + 1) : c.title();
+        return t.length() > 500 ? t.substring(0, 500) : t;
     }
 }
