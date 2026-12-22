@@ -1,7 +1,7 @@
 package com.fyal.bookhub.rag.internal;
 
 import com.fyal.bookhub.rag.*;
-import com.fyal.bookhub.rag.internal.DTO.*;
+import com.fyal.bookhub.rag.DTO.*;
 import com.fyal.bookhub.rag.internal.answer.AnswerGenerator;
 import com.fyal.bookhub.rag.internal.ingestion.BookIndexer;
 import com.fyal.bookhub.rag.internal.model.BookStatus;
@@ -45,8 +45,17 @@ class RagService implements RagApi {
                 : command.fileName();
 
         long id = repository.createBook(name, command.ownerId(), command.externalBookId());
-        indexer.index(id, command.fileName(), command.content());   // уходит в фон, ответ сразу
+        indexer.index(id, command.fileName(), command.content());
         return new IngestionResult(id, BookStatus.PROCESSING);
+    }
+
+    @Override
+    public void reindexBook(long bookId, String fileName, byte[] content) {
+        if (repository.findById(bookId).isEmpty()) {
+            throw new NoSuchElementException("Книга не найдена: " + bookId);
+        }
+        repository.resetForReindex(bookId);
+        indexer.index(bookId, fileName, content);
     }
 
     @Override
@@ -70,6 +79,7 @@ class RagService implements RagApi {
         return searcher.search(query.bookId(), text, query.maxChapterIndex(), limit);
     }
 
+
     @Override
     public AskAnswerDto ask(AskQuery query) {
         if (query.question() == null || query.question().isBlank()) {
@@ -79,14 +89,17 @@ class RagService implements RagApi {
         if (question.length() > 500) {
             question = question.substring(0, 500);
         }
-        int limit = Math.max(1, Math.min(query.limit(), 8));
+        int limit = Math.max(1, Math.min(query.limit(), MAX_LIMIT));
 
-        List<SearchHitDto> hits = search(new SearchQuery(query.bookId(), question, query.maxChapterIndex(), limit));
-        if (hits.isEmpty()) {
-            return new AskAnswerDto("В прочитанной части книги об этом не сказано.", List.of());
+        String standalone = answers.standalone(question, query.history());
+
+        List<SearchHitDto> found = search(new SearchQuery(query.bookId(), standalone, query.maxChapterIndex(), limit));
+        if (found.isEmpty()) {
+            return new AskAnswerDto("В найденных фрагментах ответа на этот вопрос нет.", List.of());
         }
-        String answer = answers.answer(question, hits);
-        return new AskAnswerDto(answer, hits);
+        List<SearchHitDto> used = answers.select(found);
+        String answer = answers.answer(standalone, used, query.style());
+        return new AskAnswerDto(answer, used);
     }
 
     @Override
@@ -97,6 +110,25 @@ class RagService implements RagApi {
     @Override
     public Optional<ChapterTextDto> findChapter(long bookId, int chapterIndex) {
         return repository.findChapter(bookId, chapterIndex);
+    }
+
+    @Override
+    public VectorStateDto startVectorization(long bookId) {
+        BookStatusDto book = repository.findById(bookId)
+                .orElseThrow(() -> new NoSuchElementException("Книга не найдена: " + bookId));
+        if (book.status() != BookStatus.READY) {
+            throw new IllegalStateException("Книга ещё не обработана");
+        }
+        if (repository.tryStartVectorization(bookId)) {
+            indexer.embed(bookId);
+        }
+        return vectorState(bookId);
+    }
+
+    @Override
+    public VectorStateDto vectorState(long bookId) {
+        return repository.vectorState(bookId)
+                .orElseThrow(() -> new NoSuchElementException("Книга не найдена: " + bookId));
     }
 
     @Override

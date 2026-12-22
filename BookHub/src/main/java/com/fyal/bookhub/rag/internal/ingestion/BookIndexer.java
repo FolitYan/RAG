@@ -6,12 +6,14 @@ import com.fyal.bookhub.rag.internal.ingestion.parser.BookParser;
 import com.fyal.bookhub.rag.internal.model.Chunk;
 import com.fyal.bookhub.rag.internal.model.ParsedBook;
 import com.fyal.bookhub.rag.internal.storage.RagBookRepository;
+import com.fyal.bookhub.rag.internal.storage.RagBookRepository.ChunkRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+
 
 @Component
 public class BookIndexer {
@@ -50,18 +52,30 @@ public class BookIndexer {
             }
 
             repository.replaceChunks(bookId, cut(book.title(), 500), chunks);
-
             repository.saveChapters(bookId, book.chapters());
 
-            List<float[]> vectors = embeddings.embedDocuments(chunks.stream().map(Chunk::content).toList());
-            repository.saveEmbeddings(bookId, chunks, vectors, embeddings.modelName());
-
             repository.markReady(bookId);
-            log.info("Книга {} проиндексирована: {} глав, {} фрагментов, {} векторов",
-                    bookId, book.chapters().size(), chunks.size(), vectors.size());
+            log.info("Книга {} разобрана: {} глав, {} фрагментов", bookId, book.chapters().size(), chunks.size());
         } catch (Exception e) {
-            log.error("Не удалось проиндексировать книгу {}", bookId, e);
+            log.error("Не удалось разобрать книгу {}", bookId, e);
             repository.markFailed(bookId, cut(e.getMessage(), 1000));
+        }
+    }
+
+    @Async
+    public void embed(long bookId) {
+        try {
+            List<ChunkRow> rows = repository.findChunksForEmbedding(bookId);
+            if (rows.isEmpty()) {
+                throw new IllegalStateException("У книги нет фрагментов для векторизации");
+            }
+            List<float[]> vectors = embeddings.embedDocuments(rows.stream().map(ChunkRow::content).toList());
+            repository.saveEmbeddingRows(bookId, rows, vectors, embeddings.modelName());
+            repository.markVectorsReady(bookId);
+            log.info("Книга {}: построено {} векторов", bookId, vectors.size());
+        } catch (Exception e) {
+            log.error("Не удалось построить векторы для книги {}", bookId, e);
+            repository.markVectorsFailed(bookId, cut(e.getMessage(), 1000));
         }
     }
 

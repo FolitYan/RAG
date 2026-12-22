@@ -18,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class OpenAiCompatibleLlmClient implements LlmClient {
+public class AiLlm implements LlmClient {
 
-    private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleLlmClient.class);
+    private static final Logger log = LoggerFactory.getLogger(AiLlm.class);
 
     private static final int MAX_ATTEMPTS = 3;
     private static final int ERROR_EXCERPT_CHARS = 800;
@@ -33,7 +33,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
     private final long pauseUnitMs;
 
     @Autowired
-    public OpenAiCompatibleLlmClient(
+    public AiLlm(
             @Value("${rag.llm.base-url:https://api.groq.com/openai/v1}") String baseUrl,
             @Value("${rag.llm.api-key:}") String apiKey,
             @Value("${rag.llm.model:openai/gpt-oss-120b}") String model,
@@ -42,8 +42,8 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
         this(baseUrl, apiKey, model, maxTokens, temperature, 1000L);
     }
 
-    OpenAiCompatibleLlmClient(String baseUrl, String apiKey, String model,
-                              int maxTokens, double temperature, long pauseUnitMs) {
+    AiLlm(String baseUrl, String apiKey, String model,
+          int maxTokens, double temperature, long pauseUnitMs) {
         this.apiKey = apiKey;
         this.model = model;
         this.maxTokens = maxTokens;

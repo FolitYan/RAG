@@ -1,7 +1,7 @@
 package com.fyal.bookhub.rag.internal.web;
 
 import com.fyal.bookhub.rag.*;
-import com.fyal.bookhub.rag.internal.DTO.*;
+import com.fyal.bookhub.rag.DTO.*;
 import com.fyal.bookhub.rag.internal.ai.EmbeddingException;
 import com.fyal.bookhub.rag.internal.ai.LlmException;
 import org.springframework.http.HttpStatus;
@@ -27,7 +27,6 @@ class RagController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<IngestionResult> upload(@RequestParam("file") MultipartFile file) throws IOException {
-        // TODO(auth): ownerId брать из текущего пользователя, когда появятся регистрация и JWT
         IngestionResult result = ragApi.ingestBook(
                 new IngestBookCommand(null, null, file.getOriginalFilename(), file.getBytes()));
         return ResponseEntity.accepted().body(result);

@@ -1,6 +1,6 @@
 package com.fyal.bookhub.rag;
 
-import com.fyal.bookhub.rag.internal.DTO.*;
+import com.fyal.bookhub.rag.DTO.*;
 
 import java.util.List;
 import java.util.Optional;
@@ -8,6 +8,8 @@ import java.util.Optional;
 public interface RagApi {
 
     IngestionResult ingestBook(IngestBookCommand command);
+
+    void reindexBook(long bookId, String fileName, byte[] content);
 
     Optional<BookStatusDto> findBook(long bookId);
 
@@ -18,6 +20,10 @@ public interface RagApi {
     List<ChapterInfoDto> listChapters(long bookId);
 
     Optional<ChapterTextDto> findChapter(long bookId, int chapterIndex);
+
+    VectorStateDto startVectorization(long bookId);
+
+    VectorStateDto vectorState(long bookId);
 
     void deleteBook(long bookId);
 }
